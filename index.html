@@ -1,0 +1,781 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fbf6f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151013" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Luna">
+<meta name="description" content="A private period and cycle tracker. Your data stays on your phone.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Luna</title>
+<style>
+:root{
+  --bg:#fbf6f7; --card:#ffffff; --ink:#2b1f25; --muted:#8a7680; --line:#efe4e8; --chip:#f6eef1;
+  --period:#e5486b; --period-ink:#ffffff; --period-soft:#fde3e9; --pred:#f08aa3;
+  --fertile:#2fa597; --fertile-soft:#d8f2ee; --ovu:#1d8a7e; --spot:#f5b7c6;
+  --accent:#e5486b; --accent-ink:#fff; --warn:#b5651d; --warn-soft:#fdf0e1;
+  --shadow:0 1px 2px rgba(70,20,40,.05),0 6px 20px rgba(70,20,40,.06);
+  --r:20px;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#151013; --card:#211a1e; --ink:#f5eaef; --muted:#a8939d; --line:#342a30; --chip:#2b2228;
+    --period:#ff5d81; --period-ink:#ffffff; --period-soft:#4a2231; --pred:#c4587a;
+    --fertile:#47c4b5; --fertile-soft:#173a36; --ovu:#5fd8c9; --spot:#7d3a4f;
+    --accent:#ff5d81; --accent-ink:#fff; --warn:#f0a35c; --warn-soft:#3a2a1a;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25);
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  padding:env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom));min-height:100vh;overscroll-behavior-y:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+input,textarea,select{font:inherit;font-size:16px;color:var(--ink);background:var(--chip);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
+textarea{min-height:80px;resize:vertical}
+h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.01em}
+.wrap{max-width:480px;margin:0 auto;padding:12px 16px 24px}
+.top{display:flex;justify-content:space-between;align-items:center;padding:6px 0 10px}
+.hello{font-size:22px;font-weight:700}
+.sub{color:var(--muted);font-size:14px}
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:16px;margin:14px 0}
+.card h3{font-size:16px;margin-bottom:6px}
+.row{display:flex;gap:10px;align-items:center}
+.spacer{flex:1}
+.btn{background:var(--accent);color:var(--accent-ink);border-radius:999px;padding:12px 20px;font-weight:650;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.ghost{background:var(--chip);color:var(--ink)}
+.btn.small{padding:8px 14px;font-size:14px}
+.btn.block{width:100%}
+.btn.danger{background:transparent;color:var(--period);border:1px solid var(--period)}
+.iconbtn{width:40px;height:40px;border-radius:50%;background:var(--card);box-shadow:var(--shadow);display:grid;place-items:center;font-size:18px}
+.muted{color:var(--muted)}
+.tiny{font-size:12px}
+
+/* week strip */
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:4px 0 6px}
+.wd{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0;border-radius:14px}
+.wd .l{font-size:12px;color:var(--muted)}
+.wd .n{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:15px;position:relative}
+.wd.is-today .l{color:var(--ink);font-weight:700}
+.dot{width:5px;height:5px;border-radius:50%;background:var(--muted);opacity:.7}
+.dot.off{opacity:0}
+
+/* day-type styles shared by week + calendar */
+.t-period{background:var(--period);color:var(--period-ink)}
+.t-pred{border:2px dashed var(--pred);color:var(--period)}
+.t-fertile{background:var(--fertile-soft);color:var(--fertile)}
+.t-ovu{background:var(--ovu);color:#fff}
+.t-spot{box-shadow:inset 0 0 0 2px var(--spot)}
+.is-today .n,.cal .is-today{outline:2px solid var(--ink);outline-offset:2px}
+
+/* ring */
+.ringwrap{position:relative;width:min(300px,82vw);aspect-ratio:1;margin:6px auto 0}
+.ringwrap svg{width:100%;height:100%;display:block}
+.ringc{position:absolute;inset:16%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2px}
+.ringc .k{font-size:14px;color:var(--muted)}
+.ringc .big{font-size:44px;font-weight:800;line-height:1.05;letter-spacing:-.02em}
+.ringc .big.sm{font-size:30px}
+.ringc .chance{margin-top:6px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--chip)}
+.chance.hi{background:var(--fertile-soft);color:var(--fertile)}
+.ringbtns{display:flex;gap:10px;justify-content:center;margin-top:12px;flex-wrap:wrap}
+
+.banner{border-radius:16px;padding:12px 14px;margin:14px 0 0;display:flex;gap:10px;align-items:flex-start;font-size:14px;background:var(--period-soft)}
+.banner.fert{background:var(--fertile-soft)}
+.banner.warn{background:var(--warn-soft)}
+.banner .ic{font-size:20px;line-height:1}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--chip);border:1.5px solid transparent;border-radius:999px;padding:8px 12px;font-size:14px;display:inline-flex;align-items:center;gap:6px;user-select:none}
+.chip.on{background:var(--period-soft);border-color:var(--period);color:var(--ink);font-weight:600}
+.chip.static{padding:5px 10px;font-size:13px}
+.sec{margin:18px 0 8px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+
+/* calendar */
+.calhead{display:flex;align-items:center;justify-content:space-between;margin:4px 0 10px}
+.calhead h2{font-size:20px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px 4px;text-align:center}
+.cal .wh{font-size:12px;color:var(--muted);padding-bottom:4px}
+.cal .c{aspect-ratio:1;max-width:44px;width:100%;margin:0 auto;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:15px;font-weight:550;position:relative}
+.cal .c.sel{box-shadow:0 0 0 3px var(--accent)}
+.cal .c .dot{position:absolute;bottom:3px}
+.cal .c.future{opacity:.95}
+.cal.editing .c:not(.future){cursor:pointer}
+.cal.editing .c.future{opacity:.35}
+.legend{display:flex;flex-wrap:wrap;gap:10px 14px;font-size:12px;color:var(--muted);margin-top:14px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.editbar{position:sticky;top:0;z-index:5;background:var(--accent);color:#fff;border-radius:14px;padding:10px 14px;display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:14px}
+.editbar .btn{background:#fff;color:var(--accent)}
+
+/* insights */
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:14px}
+.stat .v{font-size:26px;font-weight:800;letter-spacing:-.02em}
+.stat .v small{font-size:14px;font-weight:600;color:var(--muted)}
+.stat .k{font-size:13px;color:var(--muted)}
+.hist .r{margin:10px 0}
+.hist .lab{display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px}
+.bar{height:12px;border-radius:999px;background:var(--chip);overflow:hidden;display:flex}
+.bar .p{background:var(--period)}
+.bar .f{background:var(--fertile-soft)}
+.list .li{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px;gap:10px}
+.list .li:last-child{border-bottom:0}
+.list .li>span:first-child{white-space:nowrap}
+
+/* settings */
+.set{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.set:last-child{border-bottom:0}
+.set label{font-size:15px}
+.set .hint{font-size:12px;color:var(--muted)}
+.set input[type=number]{width:84px;text-align:center}
+.set select{width:auto;max-width:190px}
+.seg{display:inline-flex;background:var(--chip);border-radius:999px;padding:3px}
+.seg button{padding:6px 12px;border-radius:999px;font-size:14px}
+.seg button.on{background:var(--card);box-shadow:var(--shadow);font-weight:650}
+.switch{width:50px;height:30px;border-radius:999px;background:var(--line);position:relative;flex:none;transition:.2s}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:.2s}
+.switch.on{background:var(--fertile)}
+.switch.on::after{left:23px}
+
+/* tab bar */
+.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));display:flex;justify-content:center;z-index:20}
+.tabs .in{display:grid;grid-template-columns:repeat(4,1fr);width:100%;max-width:480px}
+.tab{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--muted);padding:4px 0}
+.tab .i{font-size:20px;filter:grayscale(1);opacity:.6}
+.tab.on{color:var(--accent);font-weight:650}
+.tab.on .i{filter:none;opacity:1}
+
+/* sheet */
+.scrim{position:fixed;inset:0;background:rgba(20,8,14,.45);z-index:40;opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim.open{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;max-height:92vh;display:flex;flex-direction:column;background:var(--bg);border-radius:24px 24px 0 0;transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.sheet.open{transform:none}
+.sheet .hd{display:flex;align-items:center;gap:8px;padding:14px 16px 10px;border-bottom:1px solid var(--line);max-width:520px;width:100%;margin:0 auto}
+.sheet .hd h2{font-size:18px;flex:1;text-align:center}
+.sheet .bd{overflow:auto;padding:4px 16px calc(24px + env(safe-area-inset-bottom));max-width:520px;width:100%;margin:0 auto;-webkit-overflow-scrolling:touch}
+.nums{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.nums label{font-size:13px;color:var(--muted);display:block;margin-bottom:4px}
+.stepper{display:flex;align-items:center;gap:8px}
+.stepper button{width:36px;height:36px;border-radius:50%;background:var(--chip);font-size:20px}
+.stepper span{min-width:28px;text-align:center;font-weight:700}
+
+/* overlays */
+.overlay{position:fixed;inset:0;z-index:60;background:var(--bg);display:none;overflow:auto}
+.overlay.open{display:block}
+.overlay .wrap{padding-top:calc(30px + env(safe-area-inset-top))}
+.pin{font-size:28px;letter-spacing:.5em;text-align:center;max-width:220px;margin:0 auto;display:block}
+.logo{width:72px;height:72px;border-radius:20px;display:block;margin:10px auto 14px}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:.25s;z-index:80;pointer-events:none;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%)}
+.chart svg{width:100%;height:auto;display:block}
+.empty{text-align:center;padding:20px 10px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main id="app" class="wrap"></main>
+
+<nav class="tabs"><div class="in">
+  <button class="tab" data-act="tab" data-tab="today"><span class="i">🌸</span>Today</button>
+  <button class="tab" data-act="tab" data-tab="calendar"><span class="i">📅</span>Calendar</button>
+  <button class="tab" data-act="tab" data-tab="insights"><span class="i">📊</span>Insights</button>
+  <button class="tab" data-act="tab" data-tab="me"><span class="i">⚙️</span>Me</button>
+</div></nav>
+
+<div class="scrim" id="scrim" data-act="closeSheet"></div>
+<section class="sheet" id="sheet" aria-modal="true" role="dialog">
+  <div class="hd">
+    <button class="iconbtn" data-act="sheetDay" data-d="-1" aria-label="Previous day">‹</button>
+    <h2 id="sheetTitle">Today</h2>
+    <button class="iconbtn" data-act="sheetDay" data-d="1" aria-label="Next day">›</button>
+    <button class="iconbtn" data-act="closeSheet" aria-label="Close">✕</button>
+  </div>
+  <div class="bd" id="sheetBody"></div>
+</section>
+
+<div class="overlay" id="onboard"></div>
+<div class="overlay" id="lock"></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+
+<script>
+'use strict';
+/* ============ storage ============ */
+const KEY = 'luna.v1';
+const DEFAULTS = { name:'', cycleLen:28, periodLen:5, luteal:14, useAvg:true, goal:'track',
+  tempUnit:'C', weightUnit:'kg', weekStart:0, remindDays:2, pinHash:null, onboarded:false };
+let S = load();
+function load(){
+  try{ const raw = localStorage.getItem(KEY);
+    if(raw){ const d = JSON.parse(raw); return { settings:{...DEFAULTS, ...(d.settings||{})}, days:d.days||{} }; }
+  }catch(e){}
+  return { settings:{...DEFAULTS}, days:{} };
+}
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch(e){ toast('Could not save — storage unavailable'); }
+}
+if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+
+/* ============ dates ============ */
+const pad = n => String(n).padStart(2,'0');
+const key = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse = k => { const [y,m,d] = k.split('-').map(Number); return new Date(y,m-1,d); };
+const addDays = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+const diff = (a,b) => Math.round((b-a)/864e5);              // days from a to b
+const today = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+const same = (a,b) => a && b && diff(a,b)===0;
+const fmt = (d,o={month:'short',day:'numeric'}) => d.toLocaleDateString(undefined,o);
+const mean = a => a.reduce((s,x)=>s+x,0)/a.length;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const plural = (n,w) => `${n} ${w}${n===1?'':'s'}`;
+
+/* ============ log vocab ============ */
+const FLOWS = [['spotting','Spotting'],['light','Light'],['medium','Medium'],['heavy','Heavy']];
+const SYMPTOMS = [['cramps','🌀','Cramps'],['headache','🤕','Headache'],['bloating','🎈','Bloating'],['breasts','💗','Tender breasts'],
+  ['acne','🔴','Acne'],['backache','🦴','Backache'],['fatigue','🥱','Fatigue'],['nausea','🤢','Nausea'],['cravings','🍫','Cravings'],
+  ['insomnia','🌙','Insomnia'],['diarrhea','💧','Diarrhea'],['constipation','🧱','Constipation'],['dizzy','💫','Dizziness'],['aches','🦵','Body aches']];
+const MOODS = [['calm','😌','Calm'],['happy','😊','Happy'],['energetic','⚡','Energetic'],['confident','💪','Confident'],['flirty','😘','Flirty'],
+  ['sensitive','🥺','Sensitive'],['sad','😢','Sad'],['anxious','😰','Anxious'],['irritable','😤','Irritable'],['swings','🎢','Mood swings'],
+  ['stressed','😣','Stressed'],['tired','😴','Low energy']];
+const SEX = [['protected','🛡️','Protected sex'],['unprotected','❤️','Unprotected sex'],['highdrive','🔥','High sex drive'],['lowdrive','🧊','Low sex drive']];
+const DISCHARGE = [['none','None / dry'],['sticky','Sticky'],['creamy','Creamy'],['eggwhite','Egg white'],['watery','Watery'],['unusual','Unusual']];
+const TESTS = [['ovpos','🧪','Ovulation test +'],['ovneg','🧪','Ovulation test −'],['pregpos','🤰','Pregnancy test +'],['pregneg','🤍','Pregnancy test −']];
+const MEDS = [['pill','💊','Birth control pill'],['painkiller','🩹','Pain relief'],['vitamins','🍊','Vitamins']];
+const MULTI = { sym:SYMPTOMS, mood:MOODS, sex:SEX, test:TESTS, meds:MEDS };
+const label = (list,id) => { const x = list.find(v=>v[0]===id); return x ? (x.length===3 ? `${x[1]} ${x[2]}` : x[1]) : id; };
+
+const entry = k => S.days[k] || {};
+const isBleed = e => e && e.flow && e.flow!=='spotting';
+function hasLog(e){ if(!e) return false;
+  return ['sym','mood','sex','test','meds'].some(f=>e[f]&&e[f].length) || e.dis || e.note || e.temp!=null || e.weight!=null || e.water || e.sleep!=null; }
+function setEntry(k, patch){
+  const e = {...entry(k), ...patch};
+  for(const f of Object.keys(e)){ const v=e[f]; if(v==null || v==='' || (Array.isArray(v)&&!v.length)) delete e[f]; }
+  if(Object.keys(e).length) S.days[k]=e; else delete S.days[k];
+  save();
+}
+
+/* ============ cycle engine ============ */
+function periods(){
+  const ks = Object.keys(S.days).filter(k=>isBleed(S.days[k])).sort();
+  const runs=[]; let cur=null;
+  for(const k of ks){ const d=parse(k);
+    if(cur && diff(cur.end,d)<=2) cur.end=d; else { cur={start:d,end:d}; runs.push(cur); } }
+  runs.forEach(r=>r.len=diff(r.start,r.end)+1);
+  return runs;
+}
+function compute(){
+  const st=S.settings, t=today(), ps=periods();
+  const cycles=[]; for(let i=1;i<ps.length;i++) cycles.push({start:ps[i-1].start, end:addDays(ps[i].start,-1), len:diff(ps[i-1].start,ps[i].start), plen:ps[i-1].len});
+  const valid = cycles.filter(c=>c.len>=18 && c.len<=60);
+  const rec = valid.slice(-6);
+  const avgCycle = (st.useAvg && rec.length) ? Math.round(mean(rec.map(c=>c.len))) : +st.cycleLen;
+  const done = ps.filter(p=>diff(p.end,t)>=2 && p.len<=12).slice(-6);
+  const avgPeriod = (st.useAvg && done.length) ? Math.round(mean(done.map(p=>p.len))) : +st.periodLen;
+  const luteal = Math.max(9, Math.min(+st.luteal, avgCycle-8));
+  const R = { t, ps, cycles, valid, avgCycle, avgPeriod, luteal, map:{}, has:ps.length>0, starts:[] };
+  if(valid.length>=3){ const ls=rec.map(c=>c.len); R.variation=Math.max(...ls)-Math.min(...ls); }
+
+  for(const k in S.days) if(S.days[k].flow==='spotting') R.map[k]='spot';
+  for(const p of ps) for(let d=p.start; d<=p.end; d=addDays(d,1)) R.map[key(d)]='period';
+  if(!R.has) return R;
+
+  const last = ps[ps.length-1]; R.last=last;
+  R.cycleDay = diff(last.start,t)+1;
+  R.onPeriod = R.cycleDay>=1 && (t<=last.end || (diff(last.end,t)===1 && R.cycleDay<=avgPeriod));
+  const natural = addDays(last.start, avgCycle);
+  R.late = R.onPeriod ? 0 : Math.max(0, diff(natural,t));
+  R.next = R.late>0 ? t : natural;
+  R.daysUntil = diff(t,R.next);
+  R.ov = addDays(natural,-luteal); R.fertStart = addDays(R.ov,-5); R.fertEnd = addDays(R.ov,1);
+
+  const paint = (d,type) => { const k=key(d); if(!R.map[k] || R.map[k]==='spot') R.map[k]=type; };
+  const paintFert = (ov) => { for(let d=addDays(ov,-5); d<=addDays(ov,1); d=addDays(d,1)) if(d>last.end) paint(d, same(d,ov)?'ovu':'fertile'); };
+  if(R.onPeriod) for(let d=addDays(last.end,1); diff(last.start,d)<avgPeriod; d=addDays(d,1)) if(d>=t) paint(d,'pred');
+  paintFert(R.ov);
+  for(let i=0;i<12;i++){
+    const s = addDays(R.next, i*avgCycle); R.starts.push(s);
+    for(let j=0;j<avgPeriod;j++){ const d=addDays(s,j); if(d>=t) paint(d,'pred'); }
+    paintFert(addDays(s, avgCycle-luteal));
+  }
+  const ft = R.map[key(t)];
+  R.phase = R.onPeriod ? 'menstrual' : R.late>0 ? 'late' : same(t,R.ov) ? 'ovulation'
+    : (t>=R.fertStart && t<=R.fertEnd) ? 'fertile' : t<R.fertStart ? 'follicular' : 'luteal';
+  if(R.phase==='luteal' && ft==='ovu') R.phase='ovulation';
+  return R;
+}
+/* cycle context for any past date (for insights) */
+function contextFor(d, R){
+  let idx=-1; for(let i=0;i<R.ps.length;i++) if(R.ps[i].start<=d) idx=i;
+  if(idx<0) return null;
+  const p=R.ps[idx], next=R.ps[idx+1] ? R.ps[idx+1].start : addDays(p.start,R.avgCycle);
+  return { day:diff(p.start,d)+1, inPeriod:d<=p.end, toNext:diff(d,next) };
+}
+
+/* ============ phase content ============ */
+const PHASES = {
+  menstrual:{name:'Period', ic:'🩸', desc:'Your uterine lining is shedding. Estrogen and progesterone are at their lowest, so it’s normal for energy to dip.',
+    tips:['A heating pad or warm bath on your lower belly can relax cramping muscles.','Iron-rich foods — spinach, lentils, beans, red meat — help replace what you lose.','Gentle movement like walking, yoga or stretching can actually ease cramps.','Stay hydrated: water helps with bloating and headaches.','Rest is productive too. Be extra kind to yourself today.']},
+  follicular:{name:'Follicular phase', ic:'🌱', desc:'Estrogen is rising as your body matures an egg. Many people feel more energetic, social and motivated now.',
+    tips:['A great time to start something new — a workout plan, a project, a hobby.','Your skin often looks its best in this phase.','Energy usually climbs from here: plan the busy, social things now.','Strength training can feel easier in this phase.']},
+  fertile:{name:'Fertile window', ic:'🌿', desc:'Sperm can survive up to 5 days, so the days leading up to ovulation carry the highest chance of pregnancy.',
+    tips:['Cervical discharge often turns clear and stretchy (like egg white) near ovulation.','Ovulation tests detect the LH surge 24–36 hours before ovulation.','Libido often peaks around now — that’s your hormones talking.']},
+  ovulation:{name:'Ovulation (estimated)', ic:'🥚', desc:'An egg is likely released around today. Some notice a twinge on one side, egg-white discharge, or a temperature rise the next day.',
+    tips:['Basal body temperature rises ~0.2–0.5 °C after ovulation — logging it helps confirm the timing.','A one-sided twinge (mittelschmerz) is a common, harmless sign of ovulation.']},
+  luteal:{name:'Luteal phase', ic:'🌙', desc:'Progesterone rises after ovulation. In the days before your period, PMS — bloating, cravings, tender breasts, mood shifts — is common.',
+    tips:['Magnesium-rich snacks (dark chocolate, nuts, bananas) can help with cravings and cramps.','Cutting back on salt and caffeine can ease bloating and breast tenderness.','Prioritise sleep — it softens PMS mood swings.','Feeling more sensitive is normal now. It’s hormones, not you.']},
+  late:{name:'Period is late', ic:'⏳', desc:'Cycles vary — stress, travel, illness, sleep and exercise can all delay a period by a few days.',
+    tips:['If you’ve had unprotected sex, a home pregnancy test is most accurate from the first day of a missed period.','If periods are often late or more than 3 months apart, it’s worth checking in with a doctor.']},
+};
+
+/* ============ UI state ============ */
+let tab='today', calMonth=(()=>{const t=today();return new Date(t.getFullYear(),t.getMonth(),1);})(), calSel=key(today()), editing=false, sheetKey=null;
+const $ = s => document.querySelector(s);
+function toast(msg){ const el=$('#toast'); el.textContent=msg; el.classList.add('show'); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove('show'),2200); }
+
+function render(){
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on', b.dataset.tab===tab));
+  const R = compute();
+  $('#app').innerHTML = tab==='today' ? viewToday(R) : tab==='calendar' ? viewCalendar(R) : tab==='insights' ? viewInsights(R) : viewMe(R);
+}
+const typeClass = t => t ? 't-'+t : '';
+
+/* ---------- Today ---------- */
+function ring(R){
+  const L = Math.max(R.avgCycle, R.cycleDay||1), C=2*Math.PI*112;
+  const seg = (from,len,color,w=18) => `<circle cx="140" cy="140" r="112" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="butt"
+      stroke-dasharray="${Math.max(0,len/L*C-2)} ${C}" stroke-dashoffset="${-(from-1)/L*C}" transform="rotate(-90 140 140)"/>`;
+  let s = `<svg viewBox="0 0 280 280" aria-hidden="true"><circle cx="140" cy="140" r="112" fill="none" stroke="var(--chip)" stroke-width="18"/>`;
+  if(R.has){
+    const ovDay = diff(R.last.start,R.ov)+1;
+    s += seg(1, Math.max(R.last.len,R.avgPeriod), 'var(--period)');
+    s += seg(ovDay-5, 7, 'var(--fertile-soft)');
+    s += seg(ovDay, 1, 'var(--ovu)');
+    const a = ((Math.min(R.cycleDay,L)-.5)/L)*2*Math.PI - Math.PI/2;
+    s += `<circle cx="${140+112*Math.cos(a)}" cy="${140+112*Math.sin(a)}" r="15" fill="var(--card)" stroke="var(--ink)" stroke-width="3"/>`;
+  }
+  return s+'</svg>';
+}
+function viewToday(R){
+  const st=S.settings, t=R.t;
+  const hello = st.name ? `Hi ${esc(st.name)} 🌸` : 'Hi there 🌸';
+  // week strip
+  let week='';
+  for(let i=-3;i<=3;i++){ const d=addDays(t,i), k=key(d);
+    week += `<button class="wd ${i===0?'is-today':''}" data-act="open" data-k="${k}">
+      <span class="l">${i===0?'Today':d.toLocaleDateString(undefined,{weekday:'narrow'})}</span>
+      <span class="n ${typeClass(R.map[k])}">${d.getDate()}</span>
+      <span class="dot ${hasLog(S.days[k])?'':'off'}"></span></button>`; }
+  // ring centre
+  let centre, btns;
+  if(!R.has){
+    centre = `<div class="k">Welcome</div><div class="big sm">Log your<br>period</div><div class="k">to see predictions</div>`;
+    btns = `<button class="btn" data-act="startToday">Period started today</button><button class="btn ghost" data-act="editPeriods">Log past dates</button>`;
+  } else {
+    const fertile = R.phase==='fertile'||R.phase==='ovulation';
+    const chance = fertile ? (st.goal==='ttc' ? '<div class="chance hi">💞 Great days to try</div>' : '<div class="chance hi">High chance of pregnancy</div>')
+      : (R.phase==='menstrual'||R.phase==='late') ? '' : '<div class="chance">Low chance of pregnancy</div>';
+    if(R.onPeriod) centre = `<div class="k">Period</div><div class="big">Day ${R.cycleDay}</div>${chance}`;
+    else if(R.late>0) centre = `<div class="k">Period late by</div><div class="big">${plural(R.late,'day')}</div><div class="k">Cycle day ${R.cycleDay}</div>`;
+    else if(R.daysUntil===0) centre = `<div class="k">Period expected</div><div class="big sm">Today</div><div class="k">Cycle day ${R.cycleDay}</div>`;
+    else centre = `<div class="k">Period in</div><div class="big">${plural(R.daysUntil,'day')}</div><div class="k">Cycle day ${R.cycleDay}</div>${chance}`;
+    btns = R.onPeriod
+      ? `<button class="btn" data-act="open" data-k="${key(t)}">Log today’s flow</button><button class="btn ghost" data-act="editPeriods">Edit period dates</button>`
+      : `<button class="btn" data-act="startToday">Period started today</button><button class="btn ghost" data-act="editPeriods">Edit period dates</button>`;
+  }
+  // reminder banners
+  let banners='';
+  if(R.has){
+    const rd=+st.remindDays;
+    if(R.late>0) banners += `<div class="banner warn"><span class="ic">⏳</span><div>Your period is ${plural(R.late,'day')} late. Stress, travel and illness can shift a cycle${R.late>=5?' — if you’ve had unprotected sex, consider a pregnancy test':''}.</div></div>`;
+    else if(!R.onPeriod && rd>0 && R.daysUntil>0 && R.daysUntil<=rd) banners += `<div class="banner"><span class="ic">👜</span><div>Your period may start in ${plural(R.daysUntil,'day')}. Time to pack pads, tampons or a cup.</div></div>`;
+    else if(!R.onPeriod && R.daysUntil===0) banners += `<div class="banner"><span class="ic">🩸</span><div>Your period is expected today. Tap “Period started today” when it arrives.</div></div>`;
+    const toFert = diff(t,R.fertStart);
+    if(toFert===1) banners += `<div class="banner fert"><span class="ic">🌿</span><div>Your fertile window starts tomorrow.</div></div>`;
+  }
+  const recentPill = Object.keys(S.days).some(k=>diff(parse(k),t)<=7 && diff(parse(k),t)>0 && (S.days[k].meds||[]).includes('pill'));
+  if(recentPill && !(entry(key(t)).meds||[]).includes('pill'))
+    banners += `<div class="banner"><span class="ic">💊</span><div style="flex:1">Did you take your pill today?</div><button class="btn small" data-act="pillToday">Taken</button></div>`;
+  // today's log summary
+  const e = entry(key(t)); const tags = summaryTags(e);
+  const ph = R.has ? PHASES[R.phase] : null;
+  const tip = ph ? ph.tips[(R.cycleDay||0)%ph.tips.length] : '';
+  return `
+  <header class="top"><div><div class="hello">${hello}</div><div class="sub">${fmt(t,{weekday:'long',month:'long',day:'numeric'})}</div></div>
+    <button class="iconbtn" data-act="tab" data-tab="calendar" aria-label="Calendar">📅</button></header>
+  <div class="week">${week}</div>
+  <div class="ringwrap">${ring(R)}<div class="ringc">${centre}</div></div>
+  <div class="ringbtns">${btns}</div>
+  ${banners}
+  <div class="card">
+    <div class="row"><h3 style="margin:0">Today’s log</h3><span class="spacer"></span><button class="btn small" data-act="open" data-k="${key(t)}">＋ Log symptoms</button></div>
+    ${tags ? `<div class="chips" style="margin-top:12px">${tags}</div>` : `<div class="sub" style="margin-top:8px">How are you feeling? Log symptoms, mood, discharge and more.</div>`}
+  </div>
+  ${ph ? `<div class="card"><div class="sub">${ph.ic} You’re in your</div><h3 style="font-size:20px;margin:2px 0 8px">${ph.name}</h3>
+    <div style="font-size:15px">${ph.desc}</div>
+    <div class="banner fert" style="margin-top:12px;background:var(--chip)"><span class="ic">💡</span><div>${tip}</div></div></div>` : ''}
+  `;
+}
+function summaryTags(e){
+  const out=[];
+  if(e.flow) out.push(`🩸 ${label(FLOWS,e.flow)} flow`);
+  for(const f of ['sym','mood','sex','test','meds']) (e[f]||[]).forEach(id=>out.push(label(MULTI[f],id)));
+  if(e.dis) out.push('💧 '+label(DISCHARGE,e.dis));
+  if(e.temp!=null) out.push('🌡️ '+fmtTemp(e.temp));
+  if(e.weight!=null) out.push('⚖️ '+fmtWeight(e.weight));
+  if(e.water) out.push(`🥤 ${e.water} glasses`);
+  if(e.sleep!=null) out.push(`😴 ${e.sleep} h sleep`);
+  if(e.note) out.push('📝 Note');
+  return out.map(x=>`<span class="chip static">${esc(x)}</span>`).join('');
+}
+const fmtTemp = c => S.settings.tempUnit==='F' ? `${(c*9/5+32).toFixed(2)} °F` : `${(+c).toFixed(2)} °C`;
+const fmtWeight = kg => S.settings.weightUnit==='lb' ? `${(kg*2.20462).toFixed(1)} lb` : `${(+kg).toFixed(1)} kg`;
+
+/* ---------- Calendar ---------- */
+function viewCalendar(R){
+  const st=S.settings, y=calMonth.getFullYear(), m=calMonth.getMonth(), t=R.t;
+  const first=new Date(y,m,1), off=(first.getDay()-st.weekStart+7)%7, n=new Date(y,m+1,0).getDate();
+  let cells='';
+  for(let i=0;i<7;i++) cells += `<div class="wh">${new Date(2024,0,7+((i+st.weekStart)%7)).toLocaleDateString(undefined,{weekday:'narrow'})}</div>`;
+  for(let i=0;i<off;i++) cells += '<div></div>';
+  for(let d=1; d<=n; d++){ const dt=new Date(y,m,d), k=key(dt);
+    const cls=['c', typeClass(R.map[k]), same(dt,t)?'is-today':'', k===calSel&&!editing?'sel':'', dt>t?'future':''].join(' ');
+    cells += `<button class="${cls}" data-act="${editing?'togglePeriod':'calSel'}" data-k="${k}">${d}${hasLog(S.days[k])&&!editing?'<span class="dot"></span>':''}</button>`; }
+  // selected-day summary
+  let detail='';
+  if(!editing){
+    const sd=parse(calSel), e=entry(calSel), ctx=R.has?contextFor(sd,R):null, type=R.map[calSel];
+    const typeTxt = {period:'Period day', pred:'Predicted period', fertile:'Fertile window', ovu:'Predicted ovulation', spot:'Spotting'}[type]||'';
+    const future = sd>t;
+    detail = `<div class="card"><div class="row"><div><h3 style="margin:0">${fmt(sd,{weekday:'long',month:'long',day:'numeric'})}</h3>
+      <div class="sub">${[ctx&&ctx.day>0&&!future?`Cycle day ${ctx.day}`:'', typeTxt].filter(Boolean).join(' · ')||'&nbsp;'}</div></div><span class="spacer"></span>
+      ${future?'':`<button class="btn small" data-act="open" data-k="${calSel}">${hasLog(e)||e.flow?'Edit':'＋ Log'}</button>`}</div>
+      ${summaryTags(e)?`<div class="chips" style="margin-top:12px">${summaryTags(e)}</div>`:''}
+      ${e.note?`<div style="margin-top:10px;font-size:14px;white-space:pre-wrap">${esc(e.note)}</div>`:''}
+      ${future?'<div class="sub tiny" style="margin-top:8px">Predictions are estimates based on your past cycles.</div>':''}</div>`;
+  }
+  return `
+  ${editing?`<div class="editbar"><span style="flex:1">Tap days to mark or unmark your period</span><button class="btn small" data-act="doneEdit">Done</button></div>`:''}
+  <div class="calhead"><button class="iconbtn" data-act="mon" data-d="-1" aria-label="Previous month">‹</button>
+    <h2>${calMonth.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</h2>
+    <button class="iconbtn" data-act="mon" data-d="1" aria-label="Next month">›</button></div>
+  <div class="card"><div class="cal ${editing?'editing':''}">${cells}</div>
+    <div class="legend"><span><i style="background:var(--period)"></i>Period</span><span><i style="border:2px dashed var(--pred)"></i>Predicted</span>
+      <span><i style="background:var(--fertile-soft);border:1px solid var(--fertile)"></i>Fertile</span><span><i style="background:var(--ovu)"></i>Ovulation</span>
+      <span><i style="box-shadow:inset 0 0 0 2px var(--spot)"></i>Spotting</span></div></div>
+  ${editing?'':`<div class="row" style="gap:8px"><button class="btn ghost small" data-act="editPeriods">✏️ Edit period dates</button><span class="spacer"></span><button class="btn ghost small" data-act="gotoToday">Today</button></div>`}
+  ${detail}`;
+}
+
+/* ---------- Insights ---------- */
+function viewInsights(R){
+  if(!R.has) return `<header class="top"><h1>Insights</h1></header><div class="card empty">📊<br>Log your period to start seeing cycle insights.</div>`;
+  const st=S.settings;
+  const reg = R.variation==null ? ['Learning','Log 4+ periods'] : R.variation<=7 ? ['Regular',`varies by ${plural(R.variation,'day')}`] : ['Irregular',`varies by ${R.variation} days`];
+  // history bars
+  const hist=[...R.cycles.slice(-6)].reverse();
+  const maxL=Math.max(R.avgCycle, R.cycleDay, ...hist.map(c=>c.len));
+  let bars = `<div class="r"><div class="lab"><b>Current cycle</b><span class="muted">Day ${R.cycleDay} · started ${fmt(R.last.start)}</span></div>
+    <div class="bar"><div class="p" style="width:${Math.min(R.last.len,R.cycleDay)/maxL*100}%"></div><div style="width:${Math.max(0,R.cycleDay-R.last.len)/maxL*100}%;background:var(--pred);opacity:.35"></div></div></div>`;
+  for(const c of hist) bars += `<div class="r"><div class="lab"><span>${fmt(c.start)} – ${fmt(c.end)}</span><span class="muted">${c.len} days · period ${c.plen}</span></div>
+    <div class="bar"><div class="p" style="width:${c.plen/maxL*100}%"></div><div class="f" style="width:${(c.len-c.plen)/maxL*100}%"></div></div></div>`;
+  // upcoming
+  let up='';
+  const fw = ov => `<div class="li"><span class="muted">🌿 Fertile window</span><span class="muted">${fmt(addDays(ov,-5))} – ${fmt(addDays(ov,1))}</span></div>`;
+  if(R.fertEnd>=R.t && !R.late) up += fw(R.ov);
+  for(let i=0;i<3;i++){ const s=R.starts[i];
+    up += `<div class="li"><span>🩸 Period</span><b>${fmt(s,{weekday:'short',month:'short',day:'numeric'})}</b></div>`;
+    if(i<2) up += fw(addDays(addDays(s,R.avgCycle),-R.luteal)); }
+  // symptom & mood patterns
+  const pat = (field,list) => {
+    const agg={};
+    for(const k in S.days){ const ids=S.days[k][field]; if(!ids||!ids.length) continue; const ctx=contextFor(parse(k),R);
+      for(const id of ids){ const a=agg[id]||(agg[id]={n:0,per:0,pms:0,mid:0}); a.n++;
+        if(!ctx) continue; if(ctx.inPeriod) a.per++; else if(ctx.toNext<=7) a.pms++; else a.mid++; } }
+    const rows=Object.entries(agg).sort((a,b)=>b[1].n-a[1].n).slice(0,6);
+    if(!rows.length) return '<div class="sub">Nothing logged yet. Patterns appear after you log a few days.</div>';
+    return rows.map(([id,a])=>{ const when = a.n<2?'' : a.per>=a.pms&&a.per>=a.mid?'mostly during your period' : a.pms>=a.mid?'mostly in the week before your period':'mostly mid-cycle';
+      return `<div class="li"><span>${label(list,id)}</span><span class="muted" style="text-align:right">${plural(a.n,'time')}${when?' · '+when:''}</span></div>`; }).join('');
+  };
+  return `
+  <header class="top"><div><h1>Insights</h1><div class="sub">Based on ${plural(R.ps.length,'logged period')}</div></div></header>
+  <div class="stats">
+    <div class="stat"><div class="v">${R.avgCycle} <small>days</small></div><div class="k">Avg cycle length</div></div>
+    <div class="stat"><div class="v">${R.avgPeriod} <small>days</small></div><div class="k">Avg period length</div></div>
+    <div class="stat"><div class="v" style="font-size:22px">${reg[0]}</div><div class="k">Cycle ${reg[1]}</div></div>
+    <div class="stat"><div class="v">${R.valid.length}</div><div class="k">Cycles tracked</div></div>
+  </div>
+  ${!st.useAvg?'<div class="sub tiny" style="margin-top:8px">Predictions use the lengths from settings (averaging is off).</div>':''}
+  <div class="card"><h3>Coming up</h3><div class="list">${up}</div></div>
+  <div class="card hist"><h3>Cycle history</h3>${bars}${hist.length?'':'<div class="sub">Log your next period to see full cycles here.</div>'}</div>
+  ${bbtChart(R)}
+  <div class="card"><h3>Symptom patterns</h3><div class="list">${pat('sym',SYMPTOMS)}</div></div>
+  <div class="card"><h3>Mood patterns</h3><div class="list">${pat('mood',MOODS)}</div></div>
+  <div class="card"><h3>Doctor’s summary</h3><div class="sub" style="margin-bottom:10px">A plain-text summary of your cycles to share at an appointment.</div>
+    <button class="btn ghost block" data-act="report">📋 Copy summary</button></div>
+  <div class="sub tiny" style="text-align:center;margin:8px 10px">Predictions are estimates from your logged history and are not a form of birth control or a medical diagnosis.</div>`;
+}
+function bbtChart(R){
+  const pts=[]; for(let d=R.last.start; d<=R.t; d=addDays(d,1)){ const e=S.days[key(d)]; if(e&&e.temp!=null) pts.push([diff(R.last.start,d)+1, S.settings.tempUnit==='F'?e.temp*9/5+32:+e.temp]); }
+  if(pts.length<2) return `<div class="card"><h3>Basal body temperature</h3><div class="sub">Log your temperature first thing each morning to see your chart here. A sustained rise usually means ovulation has happened.</div></div>`;
+  const W=320,H=150,P=26, L=Math.max(R.avgCycle,R.cycleDay), ys=pts.map(p=>p[1]), lo=Math.min(...ys)-.15, hi=Math.max(...ys)+.15;
+  const X=d=>P+(d-1)/(L-1)*(W-P-8), Y=v=>H-20-(v-lo)/(hi-lo)*(H-36);
+  const ovd=diff(R.last.start,R.ov)+1;
+  return `<div class="card chart"><h3>Basal body temperature</h3><svg viewBox="0 0 ${W} ${H}">
+    <rect x="${X(ovd-5)}" y="8" width="${X(ovd+1)-X(ovd-5)}" height="${H-28}" fill="var(--fertile-soft)" rx="4"/>
+    <line x1="${X(ovd)}" x2="${X(ovd)}" y1="8" y2="${H-20}" stroke="var(--ovu)" stroke-dasharray="3 3"/>
+    <polyline fill="none" stroke="var(--period)" stroke-width="2.5" stroke-linejoin="round" points="${pts.map(p=>X(p[0])+','+Y(p[1])).join(' ')}"/>
+    ${pts.map(p=>`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="3.5" fill="var(--period)"/>`).join('')}
+    <text x="${P}" y="${H-4}" font-size="10" fill="var(--muted)">Day 1</text><text x="${W-8}" y="${H-4}" font-size="10" fill="var(--muted)" text-anchor="end">Day ${L}</text>
+    <text x="2" y="${Y(hi-.15)+4}" font-size="10" fill="var(--muted)">${(hi-.15).toFixed(1)}</text><text x="2" y="${Y(lo+.15)+4}" font-size="10" fill="var(--muted)">${(lo+.15).toFixed(1)}</text>
+  </svg><div class="sub tiny">Shaded: predicted fertile window · dashed line: predicted ovulation</div></div>`;
+}
+
+/* ---------- Me / settings ---------- */
+function viewMe(){
+  const st=S.settings;
+  const seg=(f,opts)=>`<div class="seg">${opts.map(([v,l])=>`<button class="${String(st[f])===String(v)?'on':''}" data-act="setv" data-f="${f}" data-v="${v}">${l}</button>`).join('')}</div>`;
+  const num=(f,min,max)=>`<input type="number" inputmode="numeric" min="${min}" max="${max}" value="${st[f]}" data-set="${f}">`;
+  return `
+  <header class="top"><h1>Me</h1></header>
+  <div class="card">
+    <div class="set"><label>Your name</label><input style="max-width:180px" value="${esc(st.name)}" data-set="name" placeholder="Optional"></div>
+    <div class="set"><div><label>Goal</label></div><select data-set="goal">
+      <option value="track"${st.goal==='track'?' selected':''}>Track my cycle</option>
+      <option value="ttc"${st.goal==='ttc'?' selected':''}>Trying to conceive</option></select></div>
+  </div>
+  <div class="sec">Cycle</div>
+  <div class="card">
+    <div class="set"><div><label>Typical cycle length</label><div class="hint">Days from one period start to the next</div></div>${num('cycleLen',18,60)}</div>
+    <div class="set"><div><label>Typical period length</label><div class="hint">Days of bleeding</div></div>${num('periodLen',1,12)}</div>
+    <div class="set"><div><label>Luteal phase</label><div class="hint">Days from ovulation to period (usually 14)</div></div>${num('luteal',9,18)}</div>
+    <div class="set"><div><label>Learn from my history</label><div class="hint">Use averages of your last 6 logged cycles</div></div><button class="switch ${st.useAvg?'on':''}" data-act="flip" data-f="useAvg" aria-label="Learn from my history"></button></div>
+  </div>
+  <div class="sec">Reminders</div>
+  <div class="card">
+    <div class="set"><div><label>Period heads-up</label><div class="hint">Shown in the app before your period</div></div>${seg('remindDays',[[0,'Off'],[1,'1d'],[2,'2d'],[3,'3d']])}</div>
+    <div style="padding-top:12px"><button class="btn ghost block" data-act="ics">🔔 Add predictions to my phone calendar</button>
+    <div class="hint tiny muted" style="margin-top:6px">Adds the next 6 predicted periods with alerts, so you get real notifications. Re-add after your cycle changes.</div></div>
+  </div>
+  <div class="sec">Display</div>
+  <div class="card">
+    <div class="set"><label>Temperature</label>${seg('tempUnit',[['C','°C'],['F','°F']])}</div>
+    <div class="set"><label>Weight</label>${seg('weightUnit',[['kg','kg'],['lb','lb']])}</div>
+    <div class="set"><label>Week starts on</label>${seg('weekStart',[[0,'Sun'],[1,'Mon']])}</div>
+  </div>
+  <div class="sec">Privacy & data</div>
+  <div class="card">
+    <div class="set"><div><label>PIN lock</label><div class="hint">${st.pinHash?'On — asked when the app opens':'Keep your log private'}</div></div>
+      <button class="btn ghost small" data-act="pin">${st.pinHash?'Turn off':'Set PIN'}</button></div>
+    <div class="set"><div><label>Back up my data</label><div class="hint">Save a file you can restore later</div></div><button class="btn ghost small" data-act="export">Export</button></div>
+    <div class="set"><div><label>Restore a backup</label></div><button class="btn ghost small" data-act="import">Import</button></div>
+    <div class="set"><div><label>Delete everything</label></div><button class="btn danger small" data-act="wipe">Delete</button></div>
+  </div>
+  <div class="card sub" style="font-size:13px">
+    <b style="color:var(--ink)">🔒 Your data never leaves this phone.</b> There are no accounts, no servers and no analytics. Because of that, back up now and then — if you delete the app or clear browser data, your log goes with it.<br><br>
+    Luna’s predictions are estimates and are not a form of contraception or a medical diagnosis. Talk to a doctor about anything that worries you.
+  </div>`;
+}
+
+/* ============ daily log sheet ============ */
+function openSheet(k){ sheetKey=k; renderSheet(); $('#sheet').classList.add('open'); $('#scrim').classList.add('open'); }
+function closeSheet(){ $('#sheet').classList.remove('open'); $('#scrim').classList.remove('open'); sheetKey=null; render(); }
+function renderSheet(){
+  const d=parse(sheetKey), t=today(), e=entry(sheetKey), st=S.settings;
+  $('#sheetTitle').textContent = same(d,t) ? 'Today' : same(d,addDays(t,-1)) ? 'Yesterday' : fmt(d,{weekday:'short',month:'short',day:'numeric'});
+  if(d>t){ $('#sheetBody').innerHTML = `<div class="empty">🔮<br>You can’t log future days yet.</div>`; return; }
+  const chips=(f,list)=>`<div class="chips">${list.map(x=>`<button class="chip ${(e[f]||[]).includes(x[0])?'on':''}" data-act="tog" data-f="${f}" data-v="${x[0]}">${x[1]} ${x[2]}</button>`).join('')}</div>`;
+  const single=(f,list,none)=>`<div class="chips">${none?`<button class="chip ${!e[f]?'on':''}" data-act="one" data-f="${f}" data-v="">${none}</button>`:''}${list.map(x=>`<button class="chip ${e[f]===x[0]?'on':''}" data-act="one" data-f="${f}" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`;
+  const tv = e.temp==null?'':(st.tempUnit==='F'?(e.temp*9/5+32).toFixed(2):(+e.temp).toFixed(2));
+  const wv = e.weight==null?'':(st.weightUnit==='lb'?(e.weight*2.20462).toFixed(1):(+e.weight).toFixed(1));
+  $('#sheetBody').innerHTML = `
+    <div class="sec">🩸 Period flow</div>${single('flow',FLOWS,'None')}
+    <div class="sec">Symptoms</div>${chips('sym',SYMPTOMS)}
+    <div class="sec">Mood</div>${chips('mood',MOODS)}
+    <div class="sec">Sex & sex drive</div>${chips('sex',SEX)}
+    <div class="sec">Vaginal discharge</div>${single('dis',DISCHARGE)}
+    <div class="sec">Tests</div>${chips('test',TESTS)}
+    <div class="sec">Pills & meds</div>${chips('meds',MEDS)}
+    <div class="sec">Body</div>
+    <div class="nums">
+      <div><label>Basal temp (°${st.tempUnit})</label><input type="number" step="0.01" inputmode="decimal" value="${tv}" data-num="temp" placeholder="${st.tempUnit==='F'?'97.8':'36.5'}"></div>
+      <div><label>Weight (${st.weightUnit})</label><input type="number" step="0.1" inputmode="decimal" value="${wv}" data-num="weight" placeholder="—"></div>
+      <div><label>Sleep (hours)</label><input type="number" step="0.5" inputmode="decimal" value="${e.sleep??''}" data-num="sleep" placeholder="—"></div>
+      <div><label>Water (glasses)</label><div class="stepper"><button data-act="water" data-d="-1" aria-label="Less water">−</button><span>${e.water||0}</span><button data-act="water" data-d="1" aria-label="More water">＋</button></div></div>
+    </div>
+    <div class="sec">Notes</div><textarea data-num="note" placeholder="Anything else about today…">${esc(e.note||'')}</textarea>
+    <div style="margin-top:18px;display:flex;gap:10px"><button class="btn block" data-act="closeSheet">Done</button></div>
+    ${hasLog(e)||e.flow?'<div style="text-align:center;margin-top:12px"><button class="sub" data-act="clearDay" style="text-decoration:underline">Clear this day</button></div>':''}`;
+}
+
+/* ============ actions ============ */
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-act]'); if(!b) return;
+  const a=b.dataset.act, k=b.dataset.k, t=today();
+  switch(a){
+    case 'tab': tab=b.dataset.tab; editing=false; render(); scrollTo(0,0); break;
+    case 'open': if(parse(k)>t){ toast('You can’t log future days yet'); break; } openSheet(k); break;
+    case 'closeSheet': closeSheet(); break;
+    case 'sheetDay': { const nk=key(addDays(parse(sheetKey),+b.dataset.d)); if(parse(nk)>t){ toast('That’s in the future'); break; } sheetKey=nk; renderSheet(); break; }
+    case 'tog': { const f=b.dataset.f, v=b.dataset.v, cur=[...(entry(sheetKey)[f]||[])]; const i=cur.indexOf(v); i<0?cur.push(v):cur.splice(i,1); setEntry(sheetKey,{[f]:cur}); renderSheet(); break; }
+    case 'one': setEntry(sheetKey,{[b.dataset.f]:b.dataset.v||null}); renderSheet(); break;
+    case 'water': setEntry(sheetKey,{water:Math.max(0,(entry(sheetKey).water||0)+(+b.dataset.d))||null}); renderSheet(); break;
+    case 'clearDay': if(confirm('Clear everything logged on this day?')){ delete S.days[sheetKey]; save(); renderSheet(); } break;
+    case 'startToday': { const R=compute(); const n=R.avgPeriod||S.settings.periodLen;
+      setEntry(key(t),{flow:entry(key(t)).flow&&isBleed(entry(key(t)))?entry(key(t)).flow:'medium'});
+      toast(`Period logged 🩸 We’ll expect about ${n} days.`); render(); break; }
+    case 'editPeriods': if(tab!=='calendar') calMonth=new Date(t.getFullYear(),t.getMonth(),1); tab='calendar'; editing=true; render(); scrollTo(0,0); break;
+    case 'doneEdit': editing=false; render(); toast('Period dates saved'); break;
+    case 'togglePeriod': { if(parse(k)>t){ toast('You can’t log future days'); break; }
+      const e=entry(k); setEntry(k,{flow:isBleed(e)?null:'medium'}); render(); break; }
+    case 'calSel': calSel=k; render(); break;
+    case 'gotoToday': calMonth=new Date(t.getFullYear(),t.getMonth(),1); calSel=key(t); render(); break;
+    case 'mon': calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+(+b.dataset.d),1); render(); break;
+    case 'pillToday': { const cur=[...(entry(key(t)).meds||[])]; cur.push('pill'); setEntry(key(t),{meds:cur}); toast('Pill logged 💊'); render(); break; }
+    case 'setv': { const f=b.dataset.f, v=b.dataset.v; S.settings[f]= (f==='weekStart'||f==='remindDays') ? +v : v; save(); render(); break; }
+    case 'flip': S.settings[b.dataset.f]=!S.settings[b.dataset.f]; save(); render(); break;
+    case 'export': exportData(); break;
+    case 'import': $('#importFile').click(); break;
+    case 'wipe': if(confirm('Delete ALL of your data? This cannot be undone.') && confirm('Are you sure? Consider exporting a backup first.')){
+      localStorage.removeItem(KEY); S=load(); tab='today'; showOnboarding(); render(); } break;
+    case 'pin': if(S.settings.pinHash){ S.settings.pinHash=null; save(); render(); toast('PIN removed'); } else showPinSetup(); break;
+    case 'ics': exportICS(); break;
+    case 'report': report(); break;
+  }
+});
+document.addEventListener('change', ev => {
+  const el=ev.target;
+  if(el.dataset.set){ const f=el.dataset.set; let v=el.value;
+    if(el.type==='number'){ v=Math.round(+v); const min=+el.min, max=+el.max; if(!v||v<min||v>max){ toast(`Enter a number from ${min} to ${max}`); el.value=S.settings[f]; return; } }
+    S.settings[f]=v; save(); toast('Saved'); render(); }
+  if(el.dataset.num && sheetKey){ const f=el.dataset.num; let v=el.value.trim();
+    if(f==='note'){ setEntry(sheetKey,{note:v||null}); return; }
+    v = v==='' ? null : +v;
+    if(v!=null && isNaN(v)) return;
+    if(v!=null && f==='temp' && S.settings.tempUnit==='F') v=(v-32)*5/9;
+    if(v!=null && f==='weight' && S.settings.weightUnit==='lb') v=v/2.20462;
+    if(v!=null && f==='temp' && (v<34||v>43)){ toast('That temperature looks off — check the unit in Me'); el.value=''; return; }
+    setEntry(sheetKey,{[f]: v==null?null:Math.round(v*100)/100});
+  }
+});
+document.addEventListener('input', ev => { const el=ev.target; if(el.dataset.num==='note' && sheetKey){ clearTimeout(el._t); el._t=setTimeout(()=>setEntry(sheetKey,{note:el.value.trim()||null}),400); } });
+
+/* ============ files: backup, import, calendar ============ */
+async function shareOrDownload(name, text, type){
+  const blob = new Blob([text],{type});
+  try{ const file=new File([blob],name,{type});
+    if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], title:name}); return; } }catch(e){ if(e.name==='AbortError') return; }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+function exportData(){
+  const data = {app:'luna', version:1, exported:new Date().toISOString(), settings:{...S.settings, pinHash:null}, days:S.days};
+  shareOrDownload(`luna-backup-${key(today())}.json`, JSON.stringify(data,null,1), 'application/json');
+}
+$('#importFile').addEventListener('change', async ev => {
+  const f=ev.target.files[0]; ev.target.value=''; if(!f) return;
+  try{ const d=JSON.parse(await f.text()); if(!d || typeof d.days!=='object') throw 0;
+    if(!confirm(`Restore backup with ${Object.keys(d.days).length} logged days? This replaces what’s on this phone.`)) return;
+    S={ settings:{...DEFAULTS, ...d.settings, pinHash:S.settings.pinHash, onboarded:true}, days:d.days }; save();
+    $('#onboard').classList.remove('open'); render(); toast('Backup restored ✨');
+  }catch(e){ toast('That file isn’t a Luna backup'); }
+});
+function exportICS(){
+  const R=compute(); if(!R.has){ toast('Log a period first'); return; }
+  const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+  const ymd=d=>key(d).replace(/-/g,''), rd=Math.max(1,+S.settings.remindDays||1);
+  let ics='BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Luna//Period Tracker//EN\r\nCALSCALE:GREGORIAN\r\n';
+  R.starts.slice(0,6).forEach(s=>{
+    ics+=`BEGIN:VEVENT\r\nUID:luna-${ymd(s)}@luna.local\r\nDTSTAMP:${stamp}\r\nDTSTART;VALUE=DATE:${ymd(s)}\r\nDTEND;VALUE=DATE:${ymd(addDays(s,1))}\r\nSUMMARY:🌸 Period expected\r\nDESCRIPTION:Predicted by Luna. Estimates only.\r\nTRANSP:TRANSPARENT\r\n`;
+    ics+=`BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Period expected in ${plural(rd,'day')}\r\nTRIGGER:-P${rd-1?rd-1+'D':''}T15H\r\nEND:VALARM\r\nEND:VEVENT\r\n`;
+  });
+  ics+='END:VCALENDAR\r\n';
+  shareOrDownload('luna-periods.ics', ics, 'text/calendar');
+}
+function report(){
+  const R=compute(); const lines=[`Cycle summary — ${fmt(today(),{year:'numeric',month:'long',day:'numeric'})}`,
+    `Average cycle: ${R.avgCycle} days${R.variation!=null?` (varies by ${R.variation} days)`:''}`, `Average period: ${R.avgPeriod} days`,
+    `Last period started: ${fmt(R.last.start,{year:'numeric',month:'short',day:'numeric'})}`, '', 'Recent periods:'];
+  R.ps.slice(-8).reverse().forEach(p=>lines.push(`• ${fmt(p.start,{year:'numeric',month:'short',day:'numeric'})} — ${plural(p.len,'day')}`));
+  const agg={}; for(const k in S.days){ const ctx=contextFor(parse(k),R); if(ctx && diff(parse(k),today())<=180) (S.days[k].sym||[]).forEach(s=>agg[s]=(agg[s]||0)+1); }
+  const top=Object.entries(agg).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  if(top.length){ lines.push('', 'Most logged symptoms (last 6 months):'); top.forEach(([s,n])=>lines.push(`• ${SYMPTOMS.find(x=>x[0]===s)?.[2]||s}: ${n} days`)); }
+  const text=lines.join('\n');
+  (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(()=>toast('Summary copied 📋')).catch(()=>shareOrDownload('cycle-summary.txt',text,'text/plain'));
+}
+
+/* ============ onboarding ============ */
+function showOnboarding(){
+  const t=key(today()), el=$('#onboard');
+  el.innerHTML = `<div class="wrap">
+    <img class="logo" src="icon.svg" alt="">
+    <h1 style="text-align:center;font-size:26px">Welcome to Luna</h1>
+    <p class="sub" style="text-align:center;margin:6px 0 20px">A private cycle tracker. Everything stays on this phone.</p>
+    <div class="card">
+      <div class="sec" style="margin-top:0">What should we call you?</div><input id="obName" placeholder="Your name (optional)" autocomplete="off">
+      <div class="sec">When did your last period start?</div><input id="obLast" type="date" max="${t}">
+      <div class="sub tiny" style="margin-top:4px">Not sure? Leave it blank and log your next one.</div>
+      <div class="sec">How many days does it usually last?</div><input id="obPer" type="number" inputmode="numeric" min="1" max="12" value="5">
+      <div class="sec">How long is your cycle usually?</div><input id="obCyc" type="number" inputmode="numeric" min="18" max="60" value="28">
+      <div class="sub tiny" style="margin-top:4px">From the first day of one period to the first day of the next. 28 is a fine guess.</div>
+      <div class="sec">What’s your goal?</div>
+      <select id="obGoal"><option value="track">Track my cycle</option><option value="ttc">Trying to conceive</option></select>
+    </div>
+    <button class="btn block" id="obGo">Start tracking</button>
+    <p style="text-align:center;margin-top:16px"><button class="sub" data-act="import" style="text-decoration:underline">Restore from a backup</button></p>
+  </div>`;
+  el.classList.add('open');
+  $('#obGo').onclick = () => {
+    const st=S.settings, per=Math.min(12,Math.max(1,Math.round(+$('#obPer').value)||5)), cyc=Math.min(60,Math.max(18,Math.round(+$('#obCyc').value)||28));
+    Object.assign(st,{name:$('#obName').value.trim(), periodLen:per, cycleLen:cyc, goal:$('#obGoal').value, onboarded:true});
+    const last=$('#obLast').value;
+    if(last){ const d0=parse(last), t=today(); for(let i=0;i<per;i++){ const d=addDays(d0,i); if(d<=t) S.days[key(d)]={...(S.days[key(d)]||{}),flow:i===0||i===per-1?'light':'medium'}; } }
+    save(); el.classList.remove('open'); render(); toast(st.name?`Welcome, ${st.name} 🌸`:'Welcome 🌸');
+  };
+}
+
+/* ============ PIN lock ============ */
+async function hash(s){
+  try{ const b=await crypto.subtle.digest('SHA-256', new TextEncoder().encode('luna:'+s)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+  catch(e){ let h=2166136261; for(const c of 'luna:'+s){ h^=c.charCodeAt(0); h=Math.imul(h,16777619); } return 'f'+(h>>>0).toString(16); }
+}
+function lockScreen(mode){
+  const el=$('#lock'); let first=null;
+  const draw=(title,sub)=>{ el.innerHTML=`<div class="wrap" style="text-align:center"><img class="logo" src="icon.svg" alt="">
+    <h1 style="font-size:22px">${title}</h1><p class="sub">${sub}</p>
+    <input id="pinIn" class="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off">
+    ${mode==='unlock'?'<p style="margin-top:40px"><button class="sub tiny" id="forgot" style="text-decoration:underline">Forgot PIN?</button></p>':'<p style="margin-top:24px"><button class="btn ghost small" id="pinCancel">Cancel</button></p>'}</div>`;
+    const inp=$('#pinIn'); setTimeout(()=>inp.focus(),50);
+    inp.oninput=async()=>{ if(inp.value.length<4) return; const v=inp.value;
+      if(mode==='unlock'){ if(await hash(v)===S.settings.pinHash){ el.classList.remove('open'); el.innerHTML=''; } else { inp.value=''; toast('Wrong PIN'); } }
+      else if(first==null){ first=v; draw('Confirm your PIN','Enter it once more'); }
+      else if(v===first){ S.settings.pinHash=await hash(v); save(); el.classList.remove('open'); render(); toast('PIN set 🔒'); }
+      else { first=null; toast('PINs didn’t match — try again'); draw('Choose a 4-digit PIN','You’ll enter it when Luna opens'); } };
+    const f=$('#forgot'); if(f) f.onclick=()=>{ if(confirm('Without the PIN, the only way in is to erase all data on this phone. If you have a backup file you can restore it afterwards. Erase now?')){ localStorage.removeItem(KEY); S=load(); el.classList.remove('open'); showOnboarding(); render(); } };
+    const c=$('#pinCancel'); if(c) c.onclick=()=>el.classList.remove('open');
+  };
+  draw(mode==='unlock'?'Welcome back':'Choose a 4-digit PIN', mode==='unlock'?'Enter your PIN':'You’ll enter it when Luna opens');
+  el.classList.add('open');
+}
+const showPinSetup = () => lockScreen('set');
+let hiddenAt=0;
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden) hiddenAt=Date.now();
+  else { if(S.settings.pinHash && Date.now()-hiddenAt>60000 && !$('#lock').classList.contains('open')) lockScreen('unlock');
+         render(); }
+});
+
+/* ============ boot ============ */
+render();
+if(!S.settings.onboarded) showOnboarding();
+else if(S.settings.pinHash) lockScreen('unlock');
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
